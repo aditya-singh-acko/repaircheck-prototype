@@ -201,6 +201,15 @@
 
     .qcard { background: var(--card); border: 1px solid var(--line); padding: 12px 14px; }
     .qcard strong { display: block; margin-bottom: 4px; font-size: 13px; }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .tab {
+      height: 36px; border: 1px solid var(--line); background: transparent;
+      color: var(--muted); cursor: pointer; font: inherit;
+    }
+    .tab.on { background: var(--card); color: var(--text); border-color: #444; }
+    .gcard { background: var(--card); border: 1px solid var(--line); padding: 12px 14px; }
+    .gcard .meta { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; margin-top: 8px; }
+    .tag { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--amber); font-weight: 650; }
 
     .spin {
       width: 28px; height: 28px; border: 2px solid var(--line);
@@ -262,7 +271,8 @@
       { id: "review",   n: "4", title: "Check extracted lines", who: "Customer" },
       { id: "analyse",  n: "5", title: "Match & benchmark", who: "System" },
       { id: "results",  n: "6", title: "See the comparison", who: "Customer" },
-      { id: "ask",      n: "7", title: "Questions to ask", who: "Customer" },
+      { id: "nearby",   n: "7", title: "Same job, nearby claims", who: "Customer" },
+      { id: "ask",      n: "8", title: "Questions to ask", who: "Customer" },
     ];
 
     const LINES = [
@@ -276,8 +286,20 @@
       { name: "Handling & supervision", sub: "Unmatched", q: 1000, st: "bad", note: "No standard labour operation" },
     ];
 
+    const GARAGES_JOB = [
+      { name: "Whitefield Auto Hub", area: "Whitefield · 8 km", n: 14, median: 16800, lo: 15900, hi: 17600, window: "90 days" },
+      { name: "Indiranagar Motors", area: "Indiranagar · 6 km", n: 11, median: 18100, lo: 17200, hi: 18900, window: "120 days" },
+      { name: "Koramangala BodyWorks", area: "Koramangala · 4 km", n: 9, median: 17400, lo: 16500, hi: 18200, window: "90 days" },
+      { name: "HSR Paint & Dent", area: "HSR Layout · 5 km", n: 3, abstain: true, why: "Fewer than 5 comparable jobs" },
+    ];
+    const GARAGES_LAMP = [
+      { name: "Whitefield Auto Hub", area: "Genuine LH headlamp", n: 12, median: 6100, lo: 5900, hi: 6400, window: "90 days" },
+      { name: "Indiranagar Motors", area: "Genuine LH headlamp", n: 8, median: 6400, lo: 6150, hi: 6600, window: "90 days" },
+      { name: "Jayanagar Care", area: "Genuine LH headlamp", n: 2, abstain: true, why: "Too few observations" },
+    ];
+
     const inr = n => "₹" + n.toLocaleString("en-IN");
-    const state = { screen: "home", uploaded: false, saved: false };
+    const state = { screen: "home", uploaded: false, saved: false, nearbyTab: "job" };
     const MAX = 9000;
     const SCALE = { min: 15000, max: 26000 };
 
@@ -474,18 +496,73 @@
             <div class="card" style="padding:4px 14px">${heldRows}</div>
           </div>
         </div>
+        ${cta("Who billed this job", "nearby")}`;
+    }
+
+    function garageCard(g) {
+      if (g.abstain) {
+        return `<div class="gcard">
+          <div class="row">
+            <div class="grow">
+              <div class="name" style="font-weight:650">${g.name}</div>
+              <div class="faint">${g.area} · n=${g.n}</div>
+            </div>
+            <span class="chip warn">Held</span>
+          </div>
+          <div class="faint" style="margin-top:8px">${g.why}. No number shown.</div>
+        </div>`;
+      }
+      return `<div class="gcard">
+        <div class="tag">Claim-billed · not retail</div>
+        <div class="row" style="margin-top:6px">
+          <div class="grow">
+            <div style="font-weight:650">${g.name}</div>
+            <div class="faint">${g.area} · n=${g.n} · ${g.window}</div>
+          </div>
+          <div class="right">
+            <div class="amt">${inr(g.median)}</div>
+            <div class="faint">${inr(g.lo)}–${inr(g.hi)}</div>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    function viewNearby() {
+      const tab = state.nearbyTab;
+      const list = (tab === "job" ? GARAGES_JOB : GARAGES_LAMP).map(garageCard).join("");
+      return `
+        ${bar("nearby", "Same job nearby", "results")}
+        <div class="screen">
+          <div class="eyebrow">Illustrative · Bengaluru</div>
+          <div class="hero" style="font-size:22px">Garages that billed this repair on past claims</div>
+          <p class="lede">Sorted by evidence count, not price. These are insurer-negotiated claim amounts. They are not walk-in retail, and they are not a ranking.</p>
+          <div class="tabs">
+            <button class="tab ${tab === "job" ? "on" : ""}" data-act="tab-job">Matched job</button>
+            <button class="tab ${tab === "lamp" ? "on" : ""}" data-act="tab-lamp">Headlamp LH</button>
+          </div>
+          ${list}
+          <div class="card">
+            <div class="faint">Your quote on this scope</div>
+            <div class="row" style="margin-top:6px">
+              <div class="grow">Retail garage estimate</div>
+              <div class="amt">${tab === "job" ? inr(24500) : inr(7200)}</div>
+            </div>
+            <p class="faint" style="margin-top:8px">Do not treat the gap as savings. Claim jobs often exclude customer-paid extras, use network rates, and apply depreciation.</p>
+          </div>
+        </div>
         ${cta("Questions to ask the garage", "ask")}`;
     }
 
     function viewAsk() {
       return `
-        ${bar("ask", "Before you pay", "results")}
+        ${bar("ask", "Before you pay", "nearby")}
         <div class="screen">
           <p class="lede">Use these with the garage. A physical inspection is still required.</p>
           <div class="qcard"><strong>Is the headlamp LH, genuine, same spec as the fitted unit?</strong><span class="faint">Variant mismatch is a common false comparison.</span></div>
           <div class="qcard"><strong>Are painting materials included in the bumper repaint?</strong><span class="faint">Paint and consumables were quoted separately.</span></div>
           <div class="qcard"><strong>What does handling and supervision cover?</strong><span class="faint">No standard labour operation matched.</span></div>
           <div class="qcard"><strong>Why a polishing kit if the headlamp is being replaced?</strong><span class="faint">Held for review — possible double-count.</span></div>
+          <div class="qcard"><strong>Is this a walk-in retail quote, or a cashless / network rate?</strong><span class="faint">Past claims nearby are insurer-negotiated. They are not a retail price list.</span></div>
           <p class="faint">RepairCheck does not diagnose damage or settle insurance.</p>
         </div>
         <div class="cta-bar">
@@ -497,7 +574,7 @@
         </div>`;
     }
 
-    const views = { home: viewHome, vehicle: viewVehicle, upload: viewUpload, review: viewReview, analyse: viewAnalyse, results: viewResults, ask: viewAsk };
+    const views = { home: viewHome, vehicle: viewVehicle, upload: viewUpload, review: viewReview, analyse: viewAnalyse, results: viewResults, nearby: viewNearby, ask: viewAsk };
 
     function render() {
       const idx = FLOW.findIndex(s => s.id === state.screen);
@@ -509,7 +586,7 @@
           <button data-go="${s.id}"><span class="n">${s.n}</span><span>${s.title}<span class="who">${s.who}</span></span></button>
         </li>`).join("");
       document.querySelectorAll(".rail button").forEach(b => {
-        b.classList.toggle("on", b.getAttribute("data-go") === state.screen || (state.screen === "ask" && b.getAttribute("data-go") === "results"));
+        b.classList.toggle("on", b.getAttribute("data-go") === state.screen || (["ask","nearby"].includes(state.screen) && b.getAttribute("data-go") === "results"));
       });
       document.getElementById("phone").innerHTML = views[state.screen]();
     }
@@ -521,6 +598,8 @@
         const a = act.getAttribute("data-act");
         if (a === "attach") state.uploaded = true;
         if (a === "save") state.saved = true;
+        if (a === "tab-job") state.nearbyTab = "job";
+        if (a === "tab-lamp") state.nearbyTab = "lamp";
         render();
         return;
       }
