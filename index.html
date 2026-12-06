@@ -257,6 +257,18 @@
 
     .section-title { font-size: 15px; font-weight: 600; margin: 4px 0 10px; }
     .stack { display: flex; flex-direction: column; gap: 12px; }
+    .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .opt {
+      background: var(--bg); border: 1px solid var(--line); border-radius: 12px;
+      padding: 12px 10px; min-height: 118px;
+    }
+    .opt.quoted { border-color: var(--brand); background: var(--purple-50); }
+    .opt.held { opacity: 0.85; }
+    .booked {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11px; color: var(--brand-active); font-weight: 600;
+      margin-top: 8px;
+    }
 
     @media (max-width: 900px) {
       .stage { grid-template-columns: 1fr; }
@@ -294,8 +306,9 @@
       { id: "review",   n: "3", title: "Check extracted lines", who: "Customer" },
       { id: "analyse",  n: "4", title: "Match & benchmark", who: "System" },
       { id: "results",  n: "5", title: "See the comparison", who: "Customer" },
-      { id: "nearby",   n: "6", title: "Same job, nearby claims", who: "Customer" },
-      { id: "ask",      n: "7", title: "Questions to ask", who: "Customer" },
+      { id: "options",  n: "6", title: "Repair or replace", who: "Customer" },
+      { id: "nearby",   n: "7", title: "Same job, nearby claims", who: "Customer" },
+      { id: "ask",      n: "8", title: "Questions to ask", who: "Customer" },
     ];
     const LINES = [
       { name: "Front bumper shell", sub: "Genuine · 1 pc", q: 8500, lo: 7800, hi: 8400, ref: 8100, st: "ok", note: "+₹100 vs upper" },
@@ -313,6 +326,31 @@
       { name: "Koramangala BodyWorks", area: "Koramangala · 4 km", n: 9, median: 17400, lo: 16500, hi: 18200, window: "90 days" },
       { name: "HSR Paint & Dent", area: "HSR Layout · 5 km", n: 3, abstain: true, why: "Fewer than 5 comparable jobs" },
     ];
+    const OPTIONS = [
+      {
+        name: "Front bumper",
+        quoted: "replace",
+        note: "Garage quoted a new genuine shell. Repair is only comparable if the current shell can be restored.",
+        repair: { lo: 2800, hi: 3400, ref: 2999, booked: 350, what: "Dent + paint, keep the shell" },
+        replace: { partLo: 7800, partHi: 8400, labLo: 900, labHi: 1100, booked: 128, what: "Genuine shell + R&I labour" },
+      },
+      {
+        name: "Headlamp assembly LH",
+        quoted: "replace",
+        note: "Polish is not a substitute if the lamp is cracked or the housing is broken.",
+        repair: null,
+        repairWhy: "Inspection needed — polish is a different job",
+        replace: { partLo: 6150, partHi: 6650, labLo: 400, labHi: 600, booked: 96, what: "Genuine LH unit + fitment" },
+      },
+      {
+        name: "Rear bumper",
+        quoted: null,
+        note: "Not on this estimate. Shown because it is a common Swift repair.",
+        repair: { lo: 2600, hi: 3200, ref: 2899, booked: 210, what: "Dent + paint, keep the shell" },
+        replace: { partLo: 7200, partHi: 7900, labLo: 850, labHi: 1050, booked: 74, what: "Genuine shell + R&I labour" },
+      },
+    ];
+
     const GARAGES_LAMP = [
       { name: "Whitefield Auto Hub", area: "Genuine LH headlamp", n: 12, median: 6100, lo: 5900, hi: 6400, window: "90 days" },
       { name: "Indiranagar Motors", area: "Genuine LH headlamp", n: 8, median: 6400, lo: 6150, hi: 6600, window: "90 days" },
@@ -361,7 +399,7 @@
         </button>`).join("")}</nav>`;
     }
     function inJourney() {
-      return ["vehicle","upload","review","analyse","results","nearby","ask"].includes(state.screen);
+      return ["vehicle","upload","review","analyse","results","options","nearby","ask"].includes(state.screen);
     }
 
     function viewHome() {
@@ -604,6 +642,57 @@
             <div class="card" style="padding:4px 14px">${heldRows}</div>
           </div>
         </div>
+        ${cta("Repair or replace?", "options")}`;
+    }
+
+    function booked(n) {
+      return `<div class="booked">${n.toLocaleString("en-IN")} booked this in Bengaluru last week</div>`;
+    }
+
+    function optionBlock(p) {
+      const repair = p.repair
+        ? `<div class="opt ${p.quoted === "repair" ? "quoted" : ""}">
+            <div class="tag">Repair</div>
+            <div class="amt" style="margin-top:6px">${inr(p.repair.ref)}</div>
+            <div class="faint">${inr(p.repair.lo)}–${inr(p.repair.hi)}</div>
+            <div class="faint" style="margin-top:4px">${p.repair.what}</div>
+            ${booked(p.repair.booked)}
+          </div>`
+        : `<div class="opt held">
+            <div class="tag">Repair</div>
+            <div style="font-weight:600;margin-top:8px">Not shown</div>
+            <div class="faint" style="margin-top:4px">${p.repairWhy}</div>
+          </div>`;
+      const totLo = p.replace.partLo + p.replace.labLo;
+      const totHi = p.replace.partHi + p.replace.labHi;
+      const replace = `<div class="opt ${p.quoted === "replace" ? "quoted" : ""}">
+            <div class="tag">Replace</div>
+            <div class="amt" style="margin-top:6px">${inr(totLo)}–${inr(totHi)}</div>
+            <div class="faint">Part MRP ${inr(p.replace.partLo)}–${inr(p.replace.partHi)}</div>
+            <div class="faint">+ labour ${inr(p.replace.labLo)}–${inr(p.replace.labHi)}</div>
+            <div class="faint" style="margin-top:4px">${p.replace.what}</div>
+            ${booked(p.replace.booked)}
+          </div>`;
+      return `<div class="card pad">
+        <div class="row">
+          <div class="grow" style="font-weight:650">${p.name}</div>
+          ${p.quoted ? '<span class="chip purple">On your quote</span>' : '<span class="chip">Common on Swift</span>'}
+        </div>
+        <p class="faint" style="margin:8px 0 10px">${p.note}</p>
+        <div class="opts">${repair}${replace}</div>
+      </div>`;
+    }
+
+    function viewOptions() {
+      return `
+        ${bar("Repair or replace", "results")}
+        <div class="screen stack">
+          <div class="eyebrow">Illustrative · Bengaluru · GST incl.</div>
+          <div class="hero" style="font-size:22px">Two different jobs. Do not add them.</div>
+          <p class="lede">Repair keeps the part. Replace is part MRP plus labour. Booking counts are last-week volume, not a recommendation and not a booking.</p>
+          ${OPTIONS.map(optionBlock).join("")}
+          <p class="faint">Part MRP is from approved retail observations, not claim-settled amounts. Inspection still decides what is safe.</p>
+        </div>
         ${cta("Who billed this job", "nearby")}`;
     }
 
@@ -630,7 +719,7 @@
       const tab = state.nearbyTab;
       const list = (tab === "job" ? GARAGES_JOB : GARAGES_LAMP).map(garageCard).join("");
       return `
-        ${bar("Same job nearby", "results")}
+        ${bar("Same job nearby", "options")}
         <div class="screen stack">
           <div class="eyebrow">Illustrative · Bengaluru</div>
           <div class="hero" style="font-size:22px">Garages that billed this repair on past claims</div>
@@ -658,6 +747,7 @@
           <div class="qcard"><strong>Are painting materials included in the bumper repaint?</strong><span class="faint">Paint and consumables were quoted separately.</span></div>
           <div class="qcard"><strong>What does handling and supervision cover?</strong><span class="faint">No standard labour operation matched.</span></div>
           <div class="qcard"><strong>Why a polishing kit if the headlamp is being replaced?</strong><span class="faint">Held for review — possible double-count.</span></div>
+          <div class="qcard"><strong>Can the front bumper be repaired instead of replaced?</strong><span class="faint">Repair and replace are different jobs. An inspection still decides which is safe.</span></div>
           <div class="qcard"><strong>Is this a walk-in retail quote, or a cashless / network rate?</strong><span class="faint">Past claims nearby are insurer-negotiated. They are not a retail price list.</span></div>
           <p class="faint">RepairCheck does not diagnose damage or settle insurance.</p>
         </div>
@@ -673,7 +763,7 @@
     const views = {
       home: viewHome, garage: viewGarage, discover: viewDiscover, claims: viewClaims, support: viewSupport,
       vehicle: viewVehicle, upload: viewUpload, review: viewReview, analyse: viewAnalyse,
-      results: viewResults, nearby: viewNearby, ask: viewAsk
+      results: viewResults, options: viewOptions, nearby: viewNearby, ask: viewAsk
     };
 
     function render() {
